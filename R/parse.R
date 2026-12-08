@@ -4,6 +4,8 @@ model_registry <- list(
   "gemini-3.1-flash-image-preview" = list(provider = "gemini"),
   "gemini-3.1-flash-lite-image" = list(provider = "gemini"),
   "gemini-3-pro-image" = list(provider = "gemini"),
+  # Nano Banana 3
+  "gemini-nano-banana-3" = list(provider = "gemini"),
   "gpt-image-2.5-flare" = list(provider = "openai"),
   "gpt-image-2.5-flare-2026-09-08" = list(provider = "openai"),
   "gpt-image-2.5-sunburst" = list(provider = "openai"),
@@ -114,11 +116,11 @@ resolve_spec <- function(values, defaults, name) {
   aspect_ratio <- values$`aspect-ratio` %||% defaults$`aspect-ratio`
   check_aspect_ratio(aspect_ratio, name)
 
-  resolution <- values$resolution %||% defaults$resolution
-  check_resolution(resolution, name)
-
   model <- values$model %||% defaults$model
   provider <- check_model(model, name)
+
+  resolution <- values$resolution %||% defaults$resolution
+  check_resolution(resolution, model, name)
 
   seed <- values$seed %||% defaults$seed
   if (!is.null(seed) && provider == "openai") {
@@ -224,12 +226,19 @@ check_aspect_ratio <- function(value, name) {
   }
 }
 
-check_resolution <- function(value, name) {
-  valid <- c("1K", "2K", "4K")
+check_resolution <- function(value, model, name) {
+  valid <- c("1K", "2K", "4K", "8K")
   if (!value %in% valid) {
     cli::cli_abort(c(
       "Image {.val {name}} has invalid {.field resolution} {.val {value}}.",
       i = "Must be one of {.or {.val {valid}}}."
+    ))
+  }
+
+  if (value == "8K" && model != "gemini-nano-banana-3") {
+    cli::cli_abort(c(
+      "Image {.val {name}} uses 8K {.field resolution}, which only {.val gemini-nano-banana-3} supports.",
+      i = "Use 4K or lower with {.val {model}}."
     ))
   }
 }

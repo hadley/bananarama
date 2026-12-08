@@ -13,6 +13,15 @@
       parse_image(img, defaults)
     Condition
       Error in `check_resolution()`:
-      ! Image "test" has invalid resolution "8K".
-      i Must be one of "1K", "2K", or "4K".
+      ! Image "test" has invalid resolution "3K".
+      i Must be one of "1K", "2K", "4K", or "8K".
+
+# parse_image only allows 8K with gemini-nano-banana-3
+
+    Code
+      parse_image(img, defaults)
+    Condition
+      Error in `check_resolution()`:
+      ! Image "test" uses 8K resolution, which only "gemini-nano-banana-3" supports.
+      i Use 4K or lower with "gemini-3.1-flash-image-preview".
 

@@ -143,8 +143,20 @@ test_that("parse_image errors on invalid aspect-ratio", {
 
 test_that("parse_image errors on invalid resolution", {
   defaults <- parse_defaults(NULL)
+  img <- list(name = "test", description = "desc", resolution = "3K")
+  expect_snapshot(parse_image(img, defaults), error = TRUE)
+})
+
+test_that("parse_image only allows 8K with gemini-nano-banana-3", {
+  defaults <- parse_defaults(NULL)
+
   img <- list(name = "test", description = "desc", resolution = "8K")
   expect_snapshot(parse_image(img, defaults), error = TRUE)
+
+  img$model <- "gemini-nano-banana-3"
+  result <- parse_image(img, defaults)
+  expect_equal(result$resolution, "8K")
+  expect_equal(result$provider, "gemini")
 })
 
 test_that("parse_image parses a simple sequence", {

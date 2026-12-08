@@ -1,6 +1,6 @@
 make_chat_gemini <- function(image_spec) {
   image_config <- list(aspectRatio = image_spec$`aspect-ratio`)
-  if (image_spec$model == "gemini-3-pro-image") {
+  if (image_spec$model %in% c("gemini-3-pro-image", "gemini-nano-banana-3")) {
     image_config$imageSize <- image_spec$resolution
   }
 
@@ -25,6 +25,10 @@ gemini_prices <- list(
   "gemini-3.1-flash-image-preview" = list(
     input = list(text = 0.50, image = 0.50),
     output = list(text = 3.00, image = 60.00)
+  ),
+  "gemini-nano-banana-3" = list(
+    input = list(text = 1.50, image = 1.50),
+    output = list(text = 7.50, image = 30.00)
   ),
   "gemini-3-pro-image" = list(
     input = list(text = 1.25, image = 1.25),
@@ -54,6 +58,10 @@ image_cost_gemini <- function(chat, model) {
     price <- prices$output[[modality]] %||% prices$output$text
     output_cost <- output_cost + detail$tokenCount * price / 1e6
   }
+
+  # Thinking tokens are billed at the text output rate but reported separately
+  output_cost <- output_cost +
+    (usage$thoughtsTokenCount %||% 0) * prices$output$text / 1e6
 
   input_cost + output_cost
 }

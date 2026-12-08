@@ -316,7 +316,11 @@ test_that("preprocess_image handles placeholders in style", {
 test_that("provider price tables cover known models", {
   expect_named(
     gemini_prices,
-    c("gemini-3.1-flash-image-preview", "gemini-3-pro-image")
+    c(
+      "gemini-3.1-flash-image-preview",
+      "gemini-nano-banana-3",
+      "gemini-3-pro-image"
+    )
   )
   expect_named(
     openai_prices,
