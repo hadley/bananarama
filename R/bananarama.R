@@ -85,11 +85,17 @@ run_wave <- function(wave, base_dir) {
     )
   }
 
-  # Group tasks by chat config (model, seed, aspect-ratio, resolution)
+  # Group tasks by chat config (model, seed, aspect-ratio, resolution, format)
   # so each group gets the correct seed
   chat_key <- function(task) {
     img <- task$image
-    rlang::hash(list(img$model, img$seed, img$`aspect-ratio`, img$resolution))
+    rlang::hash(list(
+      img$model,
+      img$seed,
+      img$`aspect-ratio`,
+      img$resolution,
+      img$format
+    ))
   }
   task_groups <- split(wave, vapply(wave, chat_key, character(1)))
 
@@ -156,7 +162,10 @@ build_tasks <- function(images, output_dir, force = FALSE) {
           all,
           list(new_task(
             image = image,
-            output_path = file.path(output_dir, paste0(nm, ".png"))
+            output_path = file.path(
+              output_dir,
+              paste0(nm, ".", image$format %||% "png")
+            )
           ))
         )
       }
@@ -193,12 +202,16 @@ tree_tasks <- function(image, output_dir) {
     paths <- character(n)
     for (i in seq_len(n)) {
       nm <- if (n > 1L) paste0(step$full_name, "-", i) else step$full_name
-      paths[[i]] <- file.path(output_dir, paste0(nm, ".png"))
+      paths[[i]] <- file.path(
+        output_dir,
+        paste0(nm, ".", image$format %||% "png")
+      )
 
       spec <- step
       spec$sequence <- NULL
       spec$images <- NULL
       spec$resolution <- image$resolution
+      spec$format <- image$format
       tasks[[length(tasks) + 1L]] <<- new_task(
         image = spec,
         output_path = paths[[i]],
@@ -243,10 +256,7 @@ preprocess_image <- function(image, base_dir, parent_path = NULL) {
   parent_images <- list()
   start_index <- 0L
   if (!is.null(parent_path)) {
-    parent_images <- list(ellmer::content_image_file(
-      parent_path,
-      resize = "none"
-    ))
+    parent_images <- list(parent_image(parent_path))
     start_index <- 1L
   }
 
@@ -258,7 +268,8 @@ preprocess_image <- function(image, base_dir, parent_path = NULL) {
     c(
       if (!is.null(parent_path)) "Modify the first image as follows:",
       resolved_desc$text,
-      paste0("Style: ", resolved_style$text, recycle0 = TRUE)
+      paste0("Style: ", resolved_style$text, recycle0 = TRUE),
+      if (identical(image$format, "svg")) svg_style
     ),
     collapse = "\n\n"
   )
@@ -278,9 +289,24 @@ preprocess_image <- function(image, base_dir, parent_path = NULL) {
   image
 }
 
+# ellmer::content_image_file() doesn't recognise .svg, so SVG parents are
+# inlined directly.
+parent_image <- function(path) {
+  if (tools::file_ext(path) != "svg") {
+    ellmer::content_image_file(path, resize = "none")
+  } else {
+    data <- readBin(path, "raw", file.size(path))
+    ellmer::ContentImageInline("image/svg+xml", openssl::base64_encode(data))
+  }
+}
+
 system_instruction <- paste(
   "Draw a picture based on the user's description, carefully following their",
   "specified style. Do not include text unless explicitly requested."
+)
+
+svg_style <- paste(
+  "You are drawing an SVG: strive to keep as much vectorised as possible."
 )
 
 make_chat <- function(image_spec) {
@@ -324,27 +350,44 @@ resize_reference_image <- function(path, max_size = "512x512") {
   invisible(TRUE)
 }
 
+# An SVG output requires an SVG response. Save its PNG preview alongside it
+# if present. For other outputs, save the first image.
 save_generated_image <- function(chat, output_path) {
   turn <- chat$last_turn()
-  image_content <- Find(
+  images <- Filter(
     function(x) inherits(x, "ellmer::ContentImageInline"),
     turn@contents
   )
-  if (is.null(image_content)) {
-    text <- paste(
-      vapply(
-        Filter(function(x) inherits(x, "ellmer::ContentText"), turn@contents),
-        function(x) x@text,
-        character(1)
-      ),
-      collapse = "\n"
+  by_type <- split(images, vapply(images, function(x) x@type, character(1)))
+  first_of <- function(type = NULL) {
+    x <- if (is.null(type)) images[1] else by_type[[type]][1]
+    if (length(x)) x[[1]]
+  }
+
+  is_svg <- tools::file_ext(output_path) == "svg"
+  if (is_svg) {
+    preview_path <- paste0(tools::file_path_sans_ext(output_path), ".png")
+    outputs <- list(
+      list(path = output_path, image = first_of("image/svg+xml")),
+      list(path = preview_path, image = first_of("image/png"))
     )
+  } else {
+    outputs <- list(list(path = output_path, image = first_of()))
+  }
+
+  if (is.null(outputs[[1]]$image)) {
+    expected <- if (is_svg) "an SVG" else "an image"
     cli::cli_warn(c(
-      "The model did not return an image for {.val {basename(output_path)}}.",
-      i = if (nzchar(text)) "Response: {text}"
+      "The model did not return {expected} for {.val {basename(output_path)}}.",
+      i = if (nzchar(turn@text)) "Response: {turn@text}"
     ))
     return(invisible(FALSE))
   }
-  writeBin(openssl::base64_decode(image_content@data), output_path)
+
+  for (output in outputs) {
+    if (!is.null(output$image)) {
+      writeBin(openssl::base64_decode(output$image@data), output$path)
+    }
+  }
   invisible(TRUE)
 }

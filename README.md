@@ -54,7 +54,8 @@ Bananarama currently uses nano banana2 (aka `gemini-3.1-flash-image-preview`), w
 - **`style`**: Style prompt appended to every image description. Use this to ensure a consistent style across all slides.
 - **`description`**: Default description; not usually needed unless you want to experiment with styles.
 - **`aspect-ratio`**: One of `"1:1"`, `"3:2"`, `"16:9"`, etc. Default: `"16:9"`.
-- **`resolution`**: One of `"1K"`, `"2K"`, `"4K"`. Default: `"1K"`.
+- **`resolution`**: One of `"1K"`, `"2K"`, `"4K"`, `"8K"`. Default: `"1K"`. `"8K"` requires `gemini-nano-banana-3`.
+- **`format`**: `"png"` or `"svg"`. Default: `"png"`. SVG output requires `gemini-nano-banana-3`, and supports only `"1K"` or `"2K"` resolution. The flattened PNG preview is saved alongside each SVG as `{name}.png`.
 - **`n`**: Number of variants to generate per image. Default: `1`.
 - **`model`**: Image model to use (see below). Default: `"gemini-3.1-flash-image-preview"` (aka nano banana2).
 - **`force`**: If `true`, regenerate images even if they already exist. Default: `false`.
@@ -68,6 +69,7 @@ The provider is inferred from the model name. Supported models:
   - `gemini-3.1-flash-image-preview` (default)
   - `gemini-3.1-flash-lite-image`
   - `gemini-3-pro-image`
+  - `gemini-nano-banana-3` (aka nano banana 3; supports 8K and SVG)
 - **OpenAI**
   - `gpt-image-2.5-flare` (fast)
   - `gpt-image-2.5-sunburst` (higher quality)
@@ -84,8 +86,8 @@ Output directory for generated images, relative to the YAML file. Defaults to a 
 
 Each image has:
 
-- **`name`** (required): Used as the output filename (`{name}.png`).
+- **`name`** (required): Used as the output filename (`{name}.png`, or `{name}.svg` for SVG output).
 - **`description`** (required, unless a default is set): Prompt for image generation. Use `[name]` to reference images in the same directory.
 - **`sequence`**: A list of steps that build on one another; see `vignette("sequence", package = "bananarama")`. Mutually exclusive with `description`.
 - **`n`**: Number of variants to generate. Output files are named `{name}-1.png`, `{name}-2.png`, etc. Default: `1`.
-- **`style`**, **`aspect-ratio`**, **`resolution`**, **`model`**, **`force`**, **`seed`**: Per-image overrides of the defaults.
+- **`style`**, **`aspect-ratio`**, **`resolution`**, **`format`**, **`model`**, **`force`**, **`seed`**: Per-image overrides of the defaults.

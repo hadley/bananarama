@@ -56,6 +56,7 @@ parse_defaults <- function(values) {
     style = NULL,
     `aspect-ratio` = "16:9",
     resolution = "1K",
+    format = "png",
     n = 1L,
     force = FALSE,
     seed = NULL
@@ -85,6 +86,9 @@ parse_image <- function(img, defaults) {
   force <- img$force %||% defaults$force %||% FALSE
   spec <- resolve_spec(img, defaults, img$name)
 
+  format <- img$format %||% defaults$format %||% "png"
+  check_format(format, spec, img$name)
+
   description <- img$description %||% defaults$description
   if (is.null(description) && is.null(img$sequence) && is.null(img$images)) {
     cli::cli_abort(
@@ -96,6 +100,7 @@ parse_image <- function(img, defaults) {
     list(name = img$name, full_name = img$name, description = description),
     spec,
     list(
+      format = format,
       n = n,
       force = force,
       # A sequence chains: each step builds on the previous sibling.
@@ -178,6 +183,12 @@ parse_step <- function(step, inherited, path) {
       i = "{.field resolution} can only be set at the top level of an image."
     ))
   }
+  if (!is.null(step$format)) {
+    cli::cli_abort(c(
+      "Step {.val {full_name}} sets {.field format}.",
+      i = "{.field format} can only be set at the top level of an image."
+    ))
+  }
   if (!is.null(step[["n"]])) {
     cli::cli_abort(c(
       "Step {.val {full_name}} sets {.field n}.",
@@ -239,6 +250,34 @@ check_resolution <- function(value, model, name) {
     cli::cli_abort(c(
       "Image {.val {name}} uses 8K {.field resolution}, which only {.val gemini-nano-banana-3} supports.",
       i = "Use 4K or lower with {.val {model}}."
+    ))
+  }
+}
+
+svg_models <- "gemini-nano-banana-3"
+
+check_format <- function(value, spec, name) {
+  valid <- c("png", "svg")
+  if (!value %in% valid) {
+    cli::cli_abort(c(
+      "Image {.val {name}} has invalid {.field format} {.val {value}}.",
+      i = "Must be one of {.or {.val {valid}}}."
+    ))
+  }
+  if (value != "svg") {
+    return(invisible())
+  }
+
+  if (!spec$model %in% svg_models) {
+    cli::cli_abort(c(
+      "Image {.val {name}} uses {.field format} {.val svg}, which {.val {spec$model}} does not support.",
+      i = "Use {.field model} {.or {.val {svg_models}}}."
+    ))
+  }
+  if (spec$resolution %in% c("4K", "8K")) {
+    cli::cli_abort(c(
+      "Image {.val {name}} uses {.field format} {.val svg} with {.field resolution} {.val {spec$resolution}}.",
+      i = "SVG output supports {.val 1K} or {.val 2K}."
     ))
   }
 }

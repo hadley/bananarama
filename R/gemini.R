@@ -3,6 +3,9 @@ make_chat_gemini <- function(image_spec) {
   if (image_spec$model %in% c("gemini-3-pro-image", "gemini-nano-banana-3")) {
     image_config$imageSize <- image_spec$resolution
   }
+  if (identical(image_spec$format, "svg")) {
+    image_config$task <- "SVG_LAYERING"
+  }
 
   gen_config <- list(imageConfig = image_config)
   if (!is.null(image_spec$seed)) {

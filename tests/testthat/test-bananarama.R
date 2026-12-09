@@ -399,3 +399,103 @@ test_that("preprocess_image includes parent image for sequence steps", {
   )
   expect_length(result$ref_images, 2)
 })
+
+test_that("build_tasks uses the format as the file extension", {
+  output_dir <- withr::local_tempdir()
+  images <- list(list(name = "img1", n = 1L, format = "svg"))
+  result <- build_tasks(images, output_dir)
+  expect_equal(basename(result$paths), "img1.svg")
+})
+
+test_that("preprocess_image adds flat style wording for svg", {
+  tmp <- withr::local_tempdir()
+  img <- list(name = "a", description = "A cat", format = "svg")
+  expect_match(preprocess_image(img, tmp)$prompt, svg_style, fixed = TRUE)
+
+  img$format <- "png"
+  expect_no_match(preprocess_image(img, tmp)$prompt, svg_style, fixed = TRUE)
+})
+
+test_that("make_chat_gemini requests SVG layering for svg format", {
+  withr::local_envvar(GEMINI_API_KEY = "test")
+  spec <- list(
+    model = "gemini-nano-banana-3",
+    `aspect-ratio` = "1:1",
+    resolution = "2K",
+    format = "svg"
+  )
+  chat <- make_chat_gemini(spec)
+  config <- chat$get_model_object()@extra_args$generationConfig$imageConfig
+  expect_equal(config$task, "SVG_LAYERING")
+})
+
+test_that("save_generated_image saves svg and its png preview", {
+  tmp <- withr::local_tempdir()
+  svg <- "<svg xmlns='http://www.w3.org/2000/svg'/>"
+  turn <- ellmer::AssistantTurn(list(
+    ellmer::ContentImageInline("image/svg+xml", openssl::base64_encode(svg)),
+    ellmer::ContentImageInline("image/png", openssl::base64_encode("png"))
+  ))
+  chat <- list(last_turn = function() turn)
+
+  expect_true(save_generated_image(chat, file.path(tmp, "out.svg")))
+  expect_equal(readLines(file.path(tmp, "out.svg"), warn = FALSE), svg)
+  expect_equal(rawToChar(readBin(file.path(tmp, "out.png"), "raw", 3)), "png")
+})
+
+test_that("save_generated_image saves a raster response as png", {
+  tmp <- withr::local_tempdir()
+  turn <- ellmer::AssistantTurn(list(
+    ellmer::ContentImageInline("image/png", openssl::base64_encode("png"))
+  ))
+  chat <- list(last_turn = function() turn)
+
+  expect_true(save_generated_image(chat, file.path(tmp, "out.png")))
+  expect_equal(list.files(tmp), "out.png")
+})
+
+test_that("save_generated_image rejects a raster-only response for svg", {
+  tmp <- withr::local_tempdir()
+  turn <- ellmer::AssistantTurn(list(
+    ellmer::ContentImageInline("image/png", openssl::base64_encode("png"))
+  ))
+  chat <- list(last_turn = function() turn)
+
+  result <- suppressWarnings(save_generated_image(
+    chat,
+    file.path(tmp, "out.svg")
+  ))
+  expect_identical(result, FALSE)
+  expect_length(list.files(tmp), 0)
+})
+
+test_that("tree_tasks propagates svg format to step paths and specs", {
+  output_dir <- withr::local_tempdir()
+  image <- list(
+    name = "seq",
+    n = 1L,
+    resolution = "2K",
+    format = "svg",
+    description = "base",
+    full_name = "seq",
+    sequence = list(list(name = "a", full_name = "seq-a", description = "a"))
+  )
+  tasks <- tree_tasks(image, output_dir)
+  expect_equal(
+    basename(vapply(tasks, `[[`, character(1), "output_path")),
+    c("seq.svg", "seq-a.svg")
+  )
+  expect_equal(tasks[[2]]$image$format, "svg")
+  expect_equal(basename(tasks[[2]]$parent_path), "seq.svg")
+})
+
+test_that("preprocess_image inlines an svg parent", {
+  tmp <- withr::local_tempdir()
+  parent <- file.path(tmp, "parent.svg")
+  writeLines("<svg xmlns='http://www.w3.org/2000/svg'/>", parent)
+  img <- list(name = "a", description = "Make it night", format = "svg")
+
+  result <- preprocess_image(img, tmp, parent_path = parent)
+  expect_s3_class(result$ref_images[[1]], "ellmer::ContentImageInline")
+  expect_equal(result$ref_images[[1]]@type, "image/svg+xml")
+})

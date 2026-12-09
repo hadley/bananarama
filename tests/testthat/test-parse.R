@@ -388,3 +388,41 @@ test_that("find_image_file errors on missing file", {
     "Cannot find reference image"
   )
 })
+
+test_that("parse_image defaults format to png", {
+  defaults <- parse_defaults(NULL)
+  img <- list(name = "test", description = "desc")
+  expect_equal(parse_image(img, defaults)$format, "png")
+})
+
+test_that("parse_image accepts svg with gemini-nano-banana-3", {
+  defaults <- parse_defaults(list(model = "gemini-nano-banana-3"))
+  img <- list(name = "test", description = "desc", format = "svg")
+  expect_equal(parse_image(img, defaults)$format, "svg")
+})
+
+test_that("parse_image validates svg format", {
+  defaults <- parse_defaults(NULL)
+  nb3 <- parse_defaults(list(model = "gemini-nano-banana-3"))
+
+  img <- list(name = "test", description = "desc", format = "jpg")
+  expect_snapshot(parse_image(img, defaults), error = TRUE)
+
+  img <- list(name = "test", description = "desc", format = "svg")
+  expect_snapshot(parse_image(img, defaults), error = TRUE)
+
+  img <- list(
+    name = "test",
+    description = "desc",
+    format = "svg",
+    resolution = "4K"
+  )
+  expect_snapshot(parse_image(img, nb3), error = TRUE)
+
+  img <- list(
+    name = "seq",
+    description = "base",
+    sequence = list(list(name = "a", description = "a", format = "svg"))
+  )
+  expect_snapshot(parse_image(img, nb3), error = TRUE)
+})

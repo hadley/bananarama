@@ -25,3 +25,39 @@
       ! Image "test" uses 8K resolution, which only "gemini-nano-banana-3" supports.
       i Use 4K or lower with "gemini-3.1-flash-image-preview".
 
+# parse_image validates svg format
+
+    Code
+      parse_image(img, defaults)
+    Condition
+      Error in `check_format()`:
+      ! Image "test" has invalid format "jpg".
+      i Must be one of "png" or "svg".
+
+---
+
+    Code
+      parse_image(img, defaults)
+    Condition
+      Error in `check_format()`:
+      ! Image "test" uses format "svg", which "gemini-3.1-flash-image-preview" does not support.
+      i Use model "gemini-nano-banana-3".
+
+---
+
+    Code
+      parse_image(img, nb3)
+    Condition
+      Error in `check_format()`:
+      ! Image "test" uses format "svg" with resolution "4K".
+      i SVG output supports "1K" or "2K".
+
+---
+
+    Code
+      parse_image(img, nb3)
+    Condition
+      Error in `FUN()`:
+      ! Step "seq-a" sets format.
+      i format can only be set at the top level of an image.
+
